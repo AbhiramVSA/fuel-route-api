@@ -13,7 +13,7 @@ uv run python manage.py load_stations
 uv run python manage.py runserver
 ```
 
-`load_stations` takes a few seconds and only has to run once. If you run it again with new prices, restart the server, since stations are kept in memory.
+`load_stations` takes a few seconds and only has to run once. If you run it again with new prices, restart the server, since places and stations are kept in memory.
 
 Tests: `uv run python manage.py test`
 
