@@ -26,10 +26,13 @@ class RouteApiTests(TestCase):
         Place.objects.create(name="Hays", key="hays", state="KS", lat=40, lng=-100)
         Place.objects.create(name="St. Paul", key="stpaul", state="IN", lat=40, lng=-85)
         Station.objects.create(
-            opis_id=1, name="Cheap Gas", city="Midway", state="MO", price=3, lat=40, lng=-92
+            opis_id=1, name="First Gas", city="Hays", state="KS", price=3.5, lat=40, lng=-100
         )
         Station.objects.create(
-            opis_id=2, name="Pricey Gas", city="Midway", state="MO", price=4, lat=40, lng=-93
+            opis_id=2, name="Cheap Gas", city="Midway", state="MO", price=3, lat=40, lng=-92
+        )
+        Station.objects.create(
+            opis_id=3, name="Pricey Gas", city="Midway", state="MO", price=4, lat=40, lng=-93
         )
 
     def setUp(self):
@@ -50,11 +53,11 @@ class RouteApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["finish"]["name"], "St. Paul, IN")
-        self.assertEqual([s["name"] for s in data["fuel_stops"]], ["Cheap Gas"])
-        # everything past the first tank has to be bought
-        gallons = (data["distance_miles"] - 500) / 10
-        self.assertAlmostEqual(data["total_gallons"], gallons, places=1)
-        self.assertAlmostEqual(data["total_fuel_cost"], gallons * 3, places=1)
+        first, cheap = data["fuel_stops"]
+        self.assertEqual([first["name"], cheap["name"]], ["First Gas", "Cheap Gas"])
+        self.assertAlmostEqual(first["gallons"], cheap["mile"] / 10, places=1)
+        self.assertAlmostEqual(data["total_gallons"], data["distance_miles"] / 10, places=1)
+        self.assertAlmostEqual(data["total_fuel_cost"], first["cost"] + cheap["cost"], places=2)
         self.assertEqual(data["geometry"]["type"], "LineString")
         self.assertEqual(self.osrm.call_count, 1)
 

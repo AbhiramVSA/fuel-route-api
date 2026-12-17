@@ -12,34 +12,43 @@ class PickStopsTests(SimpleTestCase):
     def miles(self, stops):
         return [stop["mile"] for stop in stops]
 
-    def test_no_stop_needed_within_range(self):
-        self.assertEqual(pick_stops([station(100, 3)], 500), [])
+    def gallons(self, stops):
+        return [round(stop["gallons"], 6) for stop in stops]
 
-    def test_buys_only_enough_to_finish(self):
-        stops = pick_stops([station(400, 3)], 600)
-        self.assertEqual(self.miles(stops), [400])
-        self.assertAlmostEqual(stops[0]["gallons"], 10)
-        self.assertAlmostEqual(stops[0]["cost"], 30)
+    def test_short_trip_pays_for_every_mile(self):
+        stops = pick_stops([station(0, 3), station(100, 4)], 300)
+        self.assertEqual(self.miles(stops), [0])
+        self.assertEqual(self.gallons(stops), [30])
+        self.assertAlmostEqual(stops[0]["cost"], 90)
 
-    def test_picks_cheapest_station_in_range(self):
-        stops = pick_stops([station(200, 3.5), station(300, 3), station(450, 4)], 700)
-        self.assertEqual(self.miles(stops), [300])
+    def test_starts_at_cheapest_station_near_start(self):
+        stops = pick_stops([station(0, 3.5), station(20, 3), station(60, 3.2)], 300)
+        self.assertEqual(self.miles(stops), [0])
+        self.assertEqual(stops[0]["price"], 3)
+
+    def test_uses_first_station_when_none_near_start(self):
+        stops = pick_stops([station(80, 3.5), station(200, 4)], 300)
+        self.assertEqual(self.miles(stops), [0])
+        self.assertEqual(stops[0]["price"], 3.5)
+        self.assertEqual(self.gallons(stops), [30])
 
     def test_buys_just_enough_to_reach_cheaper_station(self):
-        stops = pick_stops([station(400, 4), station(600, 3)], 1000)
-        self.assertEqual(self.miles(stops), [400, 600])
-        self.assertAlmostEqual(stops[0]["gallons"], 10)
-        self.assertAlmostEqual(stops[1]["gallons"], 40)
+        stops = pick_stops([station(0, 4), station(200, 3)], 600)
+        self.assertEqual(self.miles(stops), [0, 200])
+        self.assertEqual(self.gallons(stops), [20, 40])
 
     def test_fills_up_when_everything_ahead_costs_more(self):
-        stops = pick_stops([station(400, 3), station(800, 4)], 1200)
-        self.assertEqual(self.miles(stops), [400, 800])
-        self.assertAlmostEqual(stops[0]["gallons"], 40)
-        self.assertAlmostEqual(stops[1]["gallons"], 30)
+        stops = pick_stops([station(0, 3), station(300, 4), station(400, 3.5)], 700)
+        self.assertEqual(self.miles(stops), [0, 400])
+        self.assertEqual(self.gallons(stops), [50, 20])
 
     def test_gap_longer_than_range(self):
         with self.assertRaisesMessage(NoStationInRange, "after mile 300"):
-            pick_stops([station(300, 3), station(850, 3)], 1000)
+            pick_stops([station(0, 4), station(300, 3), station(850, 3)], 1000)
+
+    def test_no_stations(self):
+        with self.assertRaisesMessage(NoStationInRange, "No fuel stations along this route"):
+            pick_stops([], 300)
 
 
 class StationsAlongTests(TestCase):

@@ -36,28 +36,28 @@ curl -G http://127.0.0.1:8000/api/route/ \
   "duration_hours": 14.5,
   "fuel_stops": [
     {
-      "name": "7-ELEVEN #218",
-      "address": "I-44, EXIT 4",
-      "city": "Harrold",
+      "name": "RaceTrac #2626",
+      "address": "I-20 Exit 472",
+      "city": "Dallas",
       "state": "TX",
-      "lat": 34.06757,
-      "lng": -99.033091,
-      "mile": 175.8,
-      "price_per_gallon": 2.687,
-      "gallons": 17.58,
-      "cost": 47.26
+      "lat": 32.793333,
+      "lng": -96.766513,
+      "mile": 0,
+      "price_per_gallon": 2.864,
+      "gallons": 7.29,
+      "cost": 20.89
     },
-    ...
+    ... 4 more
   ],
-  "total_gallons": 27.93,
-  "total_fuel_cost": 76.71,
+  "total_gallons": 77.93,
+  "total_fuel_cost": 213.27,
   "geometry": {"type": "LineString", "coordinates": [...]}
 }
 ```
 
 Open `map_url` in a browser to see the route and stops.
 
-Unknown or non-US locations return a 400. If there's a stretch of more than 500 miles without a station you get a 422.
+Unknown or non-US locations return a 400. If the route has no stations, or a stretch of more than 500 miles without one, you get a 422.
 
 ## How stops are picked
 
@@ -66,7 +66,7 @@ From wherever you are, if a cheaper station is within range, buy just enough to 
 ## Assumptions
 
 - 500 mile range, 10 mpg.
-- The tank is full at the start and that fuel isn't counted in the cost, so a trip under 500 miles has no stops and costs $0.
+- The tank starts empty, so the cost covers the whole trip. The first fill-up is at the cheapest station in the first 25 miles (or the first one on the route if there's none that close) and counts as mile 0.
 - A station is on the route if it's within 10 miles of it. The detour to the station isn't added to the distance.
 - The price file has no coordinates, so each station sits at the center of its city. That matches 6,421 of the 6,626 US stations. The rest are skipped, mostly tiny places the census files don't list.
 - Stations listed more than once use their lowest price. Canadian ones are dropped.
