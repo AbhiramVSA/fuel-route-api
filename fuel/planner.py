@@ -9,6 +9,7 @@ from .routing import get_route
 RANGE_MILES = 500
 MPG = 10
 CORRIDOR_MILES = 10
+START_MILES = 25
 
 EARTH_RADIUS_MILES = 3958.8
 MILES_PER_DEGREE = np.radians(1) * EARTH_RADIUS_MILES
@@ -88,18 +89,23 @@ def stations_along(coordinates):
 
 def pick_stops(stations, length):
     """
-    Cheapest way to drive `length` miles, starting with a full tank.
+    Cheapest way to drive `length` miles, starting with an empty tank.
 
     At each stop: if something cheaper is in range, buy just enough to reach it.
     Otherwise fill up and go to the cheapest station in range.
     """
-    # A full tank at the start works like a free station at mile 0. The finish is
-    # free as well, so we never buy more than what is needed to get there.
-    here = {"mile": 0, "price": 0}
-    finish = {"mile": length, "price": 0}
-    points = sorted(stations, key=lambda s: (s["mile"], s["price"])) + [finish]
+    stations = sorted(stations, key=lambda s: (s["mile"], s["price"]))
+    near_start = [s for s in stations if s["mile"] <= START_MILES] or stations[:1]
+    if not near_start:
+        raise NoStationInRange("No fuel stations along this route")
 
-    fuel = RANGE_MILES  # in miles
+    # The first fill-up counts as mile 0 so that every mile gets paid for.
+    here = {**min(near_start, key=lambda s: s["price"]), "mile": 0}
+    # A free finish means we never buy more than what is needed to get there.
+    finish = {"mile": length, "price": 0}
+    points = stations[len(near_start) :] + [finish]
+
+    fuel = 0  # in miles
     stops = []
     while here["mile"] < length:
         reachable = [p for p in points if 0 < p["mile"] - here["mile"] <= RANGE_MILES]
