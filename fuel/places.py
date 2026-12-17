@@ -1,5 +1,8 @@
 import re
 import unicodedata
+from functools import lru_cache
+
+import numpy as np
 
 from .models import Place
 
@@ -30,26 +33,36 @@ def name_variants(city):
     return [key, key + "city", key.removesuffix("city")]
 
 
+def match_city(places, city, state):
+    """Look up a city in a dict keyed by (normalized name, state)."""
+    for key in name_variants(city):
+        if (key, state) in places:
+            return places[key, state]
+    return None
+
+
+@lru_cache(maxsize=1)
+def load_places():
+    places = {
+        (key, state): {"name": f"{name}, {state}", "lat": lat, "lng": lng}
+        for key, state, name, lat, lng in Place.objects.values_list(
+            "key", "state", "name", "lat", "lng"
+        )
+    }
+    coords = np.array([(place["lat"], place["lng"]) for place in places.values()])
+    return places, coords
+
+
 def find_location(text):
-    """Resolve "City, ST" or "lat,lng" from the places table, None if not in the US."""
+    """Resolve "City, ST" or "lat,lng", None if it's not in the US."""
+    places, coords = load_places()
+
     if match := LAT_LNG.fullmatch(text):
         lat, lng = float(match[1]), float(match[2])
         # No border data here, so "in the US" means close to a US place.
-        near = Place.objects.filter(
-            lat__range=(lat - 0.25, lat + 0.25), lng__range=(lng - 0.25, lng + 0.25)
-        )
-        if near.exists():
+        if (abs(coords - [lat, lng]) < 0.25).all(axis=1).any():
             return {"name": f"{lat}, {lng}", "lat": lat, "lng": lng}
         return None
 
     city, _, state = text.rpartition(",")
-    variants = name_variants(city)
-    places = {
-        place.key: place
-        for place in Place.objects.filter(state=state.strip().upper(), key__in=variants)
-    }
-    for key in variants:
-        if key in places:
-            place = places[key]
-            return {"name": str(place), "lat": place.lat, "lng": place.lng}
-    return None
+    return match_city(places, city, state.strip().upper())

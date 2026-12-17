@@ -9,7 +9,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from fuel.models import Place, Station
-from fuel.places import name_variants, normalize
+from fuel.places import match_city, normalize
 
 DATA_DIR = settings.BASE_DIR / "data"
 PRICES_CSV = DATA_DIR / "fuel-prices-for-be-assessment.csv"
@@ -17,8 +17,8 @@ PLACES_ZIP = DATA_DIR / "2025_Gaz_place_national.zip"
 TOWNSHIPS_ZIP = DATA_DIR / "2025_Gaz_cousubs_national.zip"
 
 PLACE_TYPE = re.compile(
-    r" (city|town|village|borough|(charter )?township|municipality|plantation"
-    r"|corporation|CDP)( \(balance\))?$"
+    r"^Town of | (city|town|village|borough|(charter )?township|municipality"
+    r"|plantation|corporation|CDP|CCD)( \(balance\))?$"
 )
 
 
@@ -55,9 +55,14 @@ def build_places():
     for row in sorted(read_gazetteer(PLACES_ZIP), key=lambda r: -int(r["ALAND"])):
         add(row)
 
-    # Townships fill in what the places file misses. Names like "Washington
-    # township" repeat all over a state, so only unambiguous ones are used.
-    townships = [r for r in read_gazetteer(TOWNSHIPS_ZIP) if r["FUNCSTAT"] == "A"]
+    # Townships and county divisions (CCD) fill in what the places file misses.
+    # Names like "Washington township" repeat all over a state, so only
+    # unambiguous ones are used.
+    townships = [
+        r
+        for r in read_gazetteer(TOWNSHIPS_ZIP)
+        if r["FUNCSTAT"] == "A" or r["NAME"].endswith(" CCD")
+    ]
     counts = Counter((r["USPS"], clean_name(r["NAME"])) for r in townships)
     for row in townships:
         if counts[row["USPS"], clean_name(row["NAME"])] == 1:
@@ -81,6 +86,19 @@ def read_stations(states):
     return stations.values()
 
 
+def build_station(row, place):
+    return Station(
+        opis_id=row["OPIS Truckstop ID"],
+        name=row["Truckstop Name"],
+        address=row["Address"],
+        city=row["City"],
+        state=row["State"],
+        price=row["price"],
+        lat=place.lat,
+        lng=place.lng,
+    )
+
+
 class Command(BaseCommand):
     help = "Load US places and fuel stations from the files in data/"
 
@@ -95,23 +113,10 @@ class Command(BaseCommand):
         stations = []
         missed = []
         for row in rows:
-            variants = [(key, row["State"]) for key in name_variants(row["City"])]
-            place = next((places[v] for v in variants if v in places), None)
-            if place is None:
+            if place := match_city(places, row["City"], row["State"]):
+                stations.append(build_station(row, place))
+            else:
                 missed.append(f"{row['City']}, {row['State']}")
-                continue
-            stations.append(
-                Station(
-                    opis_id=row["OPIS Truckstop ID"],
-                    name=row["Truckstop Name"],
-                    address=row["Address"],
-                    city=row["City"],
-                    state=row["State"],
-                    price=row["price"],
-                    lat=place.lat,
-                    lng=place.lng,
-                )
-            )
 
         Station.objects.all().delete()
         Station.objects.bulk_create(stations)

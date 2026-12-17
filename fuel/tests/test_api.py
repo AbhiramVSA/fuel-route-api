@@ -1,11 +1,13 @@
 from unittest.mock import patch
 
+import polyline
 import requests
 from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
 from fuel.models import Place, Station
+from fuel.places import load_places
 from fuel.planner import load_stations
 
 # about 800 miles due east along 40N
@@ -13,7 +15,7 @@ OSRM_RESPONSE = {
     "code": "Ok",
     "routes": [
         {
-            "geometry": {"type": "LineString", "coordinates": [[-100, 40], [-85, 40]]},
+            "geometry": polyline.encode([(40, -100), (40, -85)]),
             "duration": 43200,
         }
     ],
@@ -36,10 +38,10 @@ class RouteApiTests(TestCase):
         )
 
     def setUp(self):
-        cache.clear()
-        load_stations.cache_clear()
-        self.addCleanup(load_stations.cache_clear)
-        patcher = patch("fuel.routing.requests.get")
+        for cached in (cache.clear, load_places.cache_clear, load_stations.cache_clear):
+            cached()
+            self.addCleanup(cached)
+        patcher = patch("fuel.routing.session.get")
         self.osrm = patcher.start()
         self.osrm.return_value.json.return_value = OSRM_RESPONSE
         self.addCleanup(patcher.stop)
@@ -58,7 +60,20 @@ class RouteApiTests(TestCase):
         self.assertAlmostEqual(first["gallons"], cheap["mile"] / 10, places=1)
         self.assertAlmostEqual(data["total_gallons"], data["distance_miles"] / 10, places=1)
         self.assertAlmostEqual(data["total_fuel_cost"], first["cost"] + cheap["cost"], places=2)
-        self.assertEqual(data["geometry"]["type"], "LineString")
+        self.assertEqual(
+            data["geometry"], {"type": "LineString", "coordinates": [[-100, 40], [-85, 40]]}
+        )
+        self.assertEqual(self.osrm.call_count, 1)
+
+    def test_no_queries_once_data_is_in_memory(self):
+        self.get()
+        cache.clear()
+        with self.assertNumQueries(0):
+            self.get()
+
+    def test_same_trip_written_differently_is_cached(self):
+        for start in ["Hays, KS", "hays, ks", "  HAYS ,KS "]:
+            self.assertEqual(self.get(start=start).status_code, 200)
         self.assertEqual(self.osrm.call_count, 1)
 
     def test_accepts_coordinates(self):

@@ -1,7 +1,10 @@
 from functools import lru_cache
 
 import numpy as np
+import shapely
 from rest_framework.exceptions import APIException
+from scipy.spatial import KDTree
+from shapely.geometry import mapping
 
 from .models import Station
 from .routing import get_route
@@ -10,9 +13,7 @@ RANGE_MILES = 500
 MPG = 10
 CORRIDOR_MILES = 10
 START_MILES = 25
-
 EARTH_RADIUS_MILES = 3958.8
-MILES_PER_DEGREE = np.radians(1) * EARTH_RADIUS_MILES
 
 
 class NoStationInRange(APIException):
@@ -24,67 +25,37 @@ def load_stations():
     stations = list(
         Station.objects.values("name", "address", "city", "state", "price", "lat", "lng")
     )
-    coords = np.array([(s["lat"], s["lng"]) for s in stations]).reshape(-1, 2)
-    return stations, coords
+    positions = to_xyz([s["lat"] for s in stations], [s["lng"] for s in stations])
+    return stations, positions
 
 
-def route_miles(lat, lng):
-    """Distance from the start at every point of the route (haversine)."""
+def to_xyz(lat, lng):
+    """3D positions in miles, so distances are plain straight lines."""
     lat, lng = np.radians(lat), np.radians(lng)
-    a = (
-        np.sin(np.diff(lat) / 2) ** 2
-        + np.cos(lat[:-1]) * np.cos(lat[1:]) * np.sin(np.diff(lng) / 2) ** 2
+    return EARTH_RADIUS_MILES * np.column_stack(
+        [np.cos(lat) * np.cos(lng), np.cos(lat) * np.sin(lng), np.sin(lat)]
     )
-    steps = 2 * EARTH_RADIUS_MILES * np.arcsin(np.sqrt(a))
-    return np.concatenate([[0], np.cumsum(steps)])
 
 
-def stations_along(coordinates):
+def stations_along(points):
     """Stations within the corridor, with their mile on the route, and the route length."""
-    lng, lat = np.array(coordinates).T
-    miles = route_miles(lat, lng)
-    length = miles[-1]
+    lat, lng = points.T
+    steps = np.linalg.norm(np.diff(to_xyz(lat, lng), axis=0), axis=1)
+    miles = np.concatenate([[0], steps.cumsum()])
+    length = float(miles[-1])
 
-    # OSRM returns a point every few yards. One per mile is plenty here and
-    # keeps the station x point matrix small.
+    # OSRM points are unevenly spaced, one per mile is enough to match stations.
     marks = np.linspace(0, length, int(length) + 2)
-    lat = np.interp(marks, miles, lat)
-    lng = np.interp(marks, miles, lng)
+    route = to_xyz(np.interp(marks, miles, lat), np.interp(marks, miles, lng))
 
-    stations, coords = load_stations()
-    off_route = np.full(len(stations), np.inf)
-    closest = np.zeros(len(stations), dtype=int)
-    pad = CORRIDOR_MILES / MILES_PER_DEGREE
-
-    # One bounding box around a cross-country route covers most of the US, so
-    # go through it 100 miles at a time.
-    for i in range(0, len(marks), 100):
-        part_lat, part_lng = lat[i : i + 100], lng[i : i + 100]
-        lng_pad = pad / np.cos(np.radians(part_lat.max() + pad))
-        in_box = np.flatnonzero(
-            (coords[:, 0] > part_lat.min() - pad)
-            & (coords[:, 0] < part_lat.max() + pad)
-            & (coords[:, 1] > part_lng.min() - lng_pad)
-            & (coords[:, 1] < part_lng.max() + lng_pad)
-        )
-        if not len(in_box):
-            continue
-
-        station_lat, station_lng = coords[in_box].T[:, :, None]
-        dy = station_lat - part_lat
-        dx = (station_lng - part_lng) * np.cos(np.radians(station_lat))
-        distance = np.hypot(dx, dy) * MILES_PER_DEGREE
-        nearest = distance.min(axis=1)
-
-        closer = nearest < off_route[in_box]
-        off_route[in_box[closer]] = nearest[closer]
-        closest[in_box[closer]] = i + distance.argmin(axis=1)[closer]
-
+    stations, positions = load_stations()
+    # distance is infinite for stations outside the corridor
+    distance, nearest = KDTree(route).query(positions, distance_upper_bound=CORRIDOR_MILES)
     nearby = [
-        {**stations[i], "mile": float(marks[closest[i]])}
-        for i in np.flatnonzero(off_route <= CORRIDOR_MILES)
+        {**stations[i], "mile": float(marks[nearest[i]])}
+        for i in np.flatnonzero(np.isfinite(distance))
     ]
-    return nearby, float(length)
+    return nearby, length
 
 
 def pick_stops(stations, length):
@@ -132,24 +103,31 @@ def pick_stops(stations, length):
     return stops
 
 
+def to_geojson(points):
+    """Drops points that move the line by less than about 70 feet."""
+    line = shapely.LineString(points[:, ::-1])
+    return mapping(shapely.simplify(line, 0.0002, preserve_topology=False))
+
+
+def format_stop(stop):
+    return {
+        "name": stop["name"],
+        "address": stop["address"],
+        "city": stop["city"],
+        "state": stop["state"],
+        "lat": stop["lat"],
+        "lng": stop["lng"],
+        "mile": round(stop["mile"], 1),
+        "price_per_gallon": round(stop["price"], 3),
+        "gallons": round(stop["gallons"], 2),
+        "cost": round(stop["cost"], 2),
+    }
+
+
 def plan_trip(start, finish):
-    geometry, duration = get_route(start, finish)
-    stations, length = stations_along(geometry["coordinates"])
-    stops = [
-        {
-            "name": stop["name"],
-            "address": stop["address"],
-            "city": stop["city"],
-            "state": stop["state"],
-            "lat": stop["lat"],
-            "lng": stop["lng"],
-            "mile": round(stop["mile"], 1),
-            "price_per_gallon": round(stop["price"], 3),
-            "gallons": round(stop["gallons"], 2),
-            "cost": round(stop["cost"], 2),
-        }
-        for stop in pick_stops(stations, length)
-    ]
+    points, duration = get_route(start, finish)
+    stations, length = stations_along(points)
+    stops = [format_stop(stop) for stop in pick_stops(stations, length)]
     return {
         "start": start,
         "finish": finish,
@@ -158,5 +136,5 @@ def plan_trip(start, finish):
         "fuel_stops": stops,
         "total_gallons": round(sum(stop["gallons"] for stop in stops), 2),
         "total_fuel_cost": round(sum(stop["cost"] for stop in stops), 2),
-        "geometry": geometry,
+        "geometry": to_geojson(points),
     }
