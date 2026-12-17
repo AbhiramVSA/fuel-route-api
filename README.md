@@ -57,7 +57,11 @@ curl -G http://127.0.0.1:8000/api/route/ \
 
 Open `map_url` in a browser to see the route and stops.
 
-Unknown or non-US locations return a 400. If the route has no stations, or a stretch of more than 500 miles without one, you get a 422.
+Unknown or non-US locations return a 400. If the route has no stations, or a stretch of more than 500 miles without one, you get a 422. If OSRM is down you get a 502.
+
+The `Server-Timing` response header shows how long OSRM took and how long our own code took, or that the result came from the cache. `/health/` returns the number of loaded stations.
+
+For Postman, import `postman_collection.json`. Its `base_url` variable points at the local server and can be set to https://fuel.abhiram-adab.tech once that's deployed.
 
 ## How stops are picked
 
@@ -71,6 +75,23 @@ From wherever you are, if a cheaper station is within range, buy just enough to 
 - The price file has no coordinates, so each station sits at the center of its city. That matches 6,441 of the 6,626 US stations. The rest are skipped, mostly tiny places the census files don't list.
 - Stations listed more than once use their lowest price. Canadian ones are dropped.
 - For `lat,lng`, "in the US" means close to a US town, so a point just over the border can get through.
+
+## Deploying
+
+Set these and run gunicorn behind a proxy that handles https and sets `X-Forwarded-Proto`:
+
+```
+SECRET_KEY=something-long-and-random
+DEBUG=false
+ALLOWED_HOSTS=fuel.abhiram-adab.tech
+CSRF_TRUSTED_ORIGINS=https://fuel.abhiram-adab.tech
+```
+
+```
+uv run gunicorn config.wsgi
+```
+
+There are no static files to serve, the map page loads Leaflet from a CDN.
 
 ## Data and APIs
 
