@@ -100,3 +100,7 @@ STATIC_URL = 'static/'
 REST_FRAMEWORK = {
     'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
 }
+
+# The default "same-origin" hides the referer and OpenStreetMap blocks tile
+# requests that come without one.
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ trip.start.name }} to {{ trip.finish.name }}</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <style>
+    body { margin: 0; font-family: sans-serif; }
+    header { padding: 10px 16px; }
+    #map { height: calc(100vh - 42px); }
+  </style>
+</head>
+<body>
+  <header>
+    <b>{{ trip.start.name }} to {{ trip.finish.name }}</b>:
+    {{ trip.distance_miles }} miles, {{ trip.fuel_stops|length }} fuel stop{{ trip.fuel_stops|length|pluralize }},
+    ${{ trip.total_fuel_cost|floatformat:2 }} on fuel
+  </header>
+  <div id="map"></div>
+  {{ trip|json_script:"trip" }}
+  <script>
+    const trip = JSON.parse(document.getElementById("trip").textContent);
+    const map = L.map("map");
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors",
+    }).addTo(map);
+
+    const line = L.geoJSON(trip.geometry).addTo(map);
+    map.fitBounds(line.getBounds(), { padding: [20, 20] });
+
+    for (const place of [trip.start, trip.finish]) {
+      L.circleMarker([place.lat, place.lng], { color: "black", radius: 7 })
+        .bindPopup(place.name)
+        .addTo(map);
+    }
+    for (const stop of trip.fuel_stops) {
+      L.marker([stop.lat, stop.lng])
+        .bindPopup(
+          `<b>${stop.name}</b><br>${stop.address}<br>${stop.city}, ${stop.state}<br>` +
+          `Mile ${stop.mile}: ${stop.gallons} gal at $${stop.price_per_gallon} = $${stop.cost}`
+        )
+        .addTo(map);
+    }
+  </script>
+</body>
+</html>
