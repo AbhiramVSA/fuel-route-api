@@ -4,6 +4,7 @@ import numpy as np
 from rest_framework.exceptions import APIException
 
 from .models import Station
+from .routing import get_route
 
 RANGE_MILES = 500
 MPG = 10
@@ -123,3 +124,33 @@ def pick_stops(stations, length):
         here = target
 
     return stops
+
+
+def plan_trip(start, finish):
+    geometry, duration = get_route(start, finish)
+    stations, length = stations_along(geometry["coordinates"])
+    stops = [
+        {
+            "name": stop["name"],
+            "address": stop["address"],
+            "city": stop["city"],
+            "state": stop["state"],
+            "lat": stop["lat"],
+            "lng": stop["lng"],
+            "mile": round(stop["mile"], 1),
+            "price_per_gallon": round(stop["price"], 3),
+            "gallons": round(stop["gallons"], 2),
+            "cost": round(stop["cost"], 2),
+        }
+        for stop in pick_stops(stations, length)
+    ]
+    return {
+        "start": start,
+        "finish": finish,
+        "distance_miles": round(length, 1),
+        "duration_hours": round(duration / 3600, 1),
+        "fuel_stops": stops,
+        "total_gallons": round(sum(stop["gallons"] for stop in stops), 2),
+        "total_fuel_cost": round(sum(stop["cost"] for stop in stops), 2),
+        "geometry": geometry,
+    }
