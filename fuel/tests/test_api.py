@@ -136,6 +136,10 @@ class RouteApiTests(TestCase):
         self.assertContains(response, "Cheap Gas")
         self.assertEqual(self.osrm.call_count, 1)
 
+    def test_map_page_accepts_head(self):
+        response = self.client.head(self.get().json()["map_url"])
+        self.assertEqual(response.status_code, 200)
+
     def test_map_page_with_unknown_location(self):
         response = self.client.get(reverse("map"), {"start": "Nowhere, KS", "finish": "Hays, KS"})
         self.assertEqual(response.status_code, 400)
