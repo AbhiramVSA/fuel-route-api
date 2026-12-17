@@ -43,7 +43,7 @@ def route(request):
     return Response({"map_url": map_url, **trip}, headers={"Server-Timing": timing})
 
 
-@api_view(["GET"])
+@api_view(["GET", "HEAD"])
 @renderer_classes([TemplateHTMLRenderer])
 def route_map(request):
     trip, _ = get_trip(request)
