@@ -1,13 +1,13 @@
 from functools import lru_cache
 
 import numpy as np
+import polyline
 import shapely
 from rest_framework.exceptions import APIException
 from scipy.spatial import KDTree
 from shapely.geometry import mapping
 
 from .models import Station
-from .routing import get_route
 
 RANGE_MILES = 500
 MPG = 10
@@ -124,15 +124,15 @@ def format_stop(stop):
     }
 
 
-def plan_trip(start, finish):
-    points, duration = get_route(start, finish)
+def plan_trip(start, finish, route):
+    points = np.array(polyline.decode(route["geometry"]))
     stations, length = stations_along(points)
     stops = [format_stop(stop) for stop in pick_stops(stations, length)]
     return {
         "start": start,
         "finish": finish,
         "distance_miles": round(length, 1),
-        "duration_hours": round(duration / 3600, 1),
+        "duration_hours": round(route["duration"] / 3600, 1),
         "fuel_stops": stops,
         "total_gallons": round(sum(stop["gallons"] for stop in stops), 2),
         "total_fuel_cost": round(sum(stop["cost"] for stop in stops), 2),

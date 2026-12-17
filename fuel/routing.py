@@ -1,5 +1,3 @@
-import numpy as np
-import polyline
 import requests
 from rest_framework.exceptions import APIException
 
@@ -21,7 +19,6 @@ class NoRoute(APIException):
 
 
 def get_route(start, finish):
-    """Returns the route as an array of (lat, lng) points and the duration in seconds."""
     ends = f"{start['lng']},{start['lat']};{finish['lng']},{finish['lat']}"
     try:
         response = session.get(
@@ -34,10 +31,11 @@ def get_route(start, finish):
     except requests.RequestException as e:
         raise RoutingError from e
 
-    if data["code"] == "NoRoute":
+    # errors from OSRM itself have a code, errors from a proxy in front may not
+    code = data.get("code")
+    if code == "NoRoute":
         raise NoRoute
-    if data["code"] != "Ok":
-        raise RoutingError(f"The routing service returned {data['code']}")
+    if code != "Ok":
+        raise RoutingError
 
-    route = data["routes"][0]
-    return np.array(polyline.decode(route["geometry"])), route["duration"]
+    return data["routes"][0]

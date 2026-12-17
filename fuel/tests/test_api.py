@@ -99,9 +99,35 @@ class RouteApiTests(TestCase):
         self.assertEqual(response.status_code, 422)
         self.assertIn("No fuel station", response.json()["detail"])
 
-    def test_routing_service_down(self):
-        self.osrm.side_effect = requests.ConnectionError
-        self.assertEqual(self.get().status_code, 502)
+    def test_osrm_network_errors(self):
+        for error in [requests.ConnectionError, requests.Timeout]:
+            with self.subTest(error=error):
+                self.osrm.side_effect = error
+                response = self.get()
+                self.assertEqual(response.status_code, 502)
+                self.assertIn("not available", response.json()["detail"])
+
+    def test_osrm_server_errors(self):
+        for body in [b"<h1>Bad Gateway</h1>", b'{"message": "overloaded"}', b""]:
+            with self.subTest(body=body):
+                upstream = requests.Response()
+                upstream.status_code = 503
+                upstream._content = body
+                self.osrm.return_value = upstream
+                response = self.get()
+                self.assertEqual(response.status_code, 502)
+                self.assertIn("not available", response.json()["detail"])
+
+    def test_server_timing_header(self):
+        self.assertRegex(
+            self.get().headers["Server-Timing"], r"^osrm;dur=[\d.]+, compute;dur=[\d.]+$"
+        )
+        self.assertEqual(self.get().headers["Server-Timing"], 'cache;desc="hit"')
+
+    def test_health(self):
+        response = self.client.get(reverse("health"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok", "stations": 3})
 
     def test_map_page_reuses_the_cached_trip(self):
         map_url = self.get().json()["map_url"]
