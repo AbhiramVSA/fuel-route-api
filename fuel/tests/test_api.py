@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 import requests
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
@@ -32,6 +33,7 @@ class RouteApiTests(TestCase):
         )
 
     def setUp(self):
+        cache.clear()
         load_stations.cache_clear()
         self.addCleanup(load_stations.cache_clear)
         patcher = patch("fuel.routing.requests.get")
@@ -82,3 +84,14 @@ class RouteApiTests(TestCase):
     def test_routing_service_down(self):
         self.osrm.side_effect = requests.ConnectionError
         self.assertEqual(self.get().status_code, 502)
+
+    def test_map_page_reuses_the_cached_trip(self):
+        map_url = self.get().json()["map_url"]
+        response = self.client.get(map_url)
+        self.assertContains(response, "Hays, KS to St. Paul, IN")
+        self.assertContains(response, "Cheap Gas")
+        self.assertEqual(self.osrm.call_count, 1)
+
+    def test_map_page_with_unknown_location(self):
+        response = self.client.get(reverse("map"), {"start": "Nowhere, KS", "finish": "Hays, KS"})
+        self.assertEqual(response.status_code, 400)
