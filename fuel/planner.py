@@ -1,8 +1,10 @@
 from functools import lru_cache
 
 import numpy as np
+import shapely
 from rest_framework.exceptions import APIException
 from scipy.spatial import KDTree
+from shapely.geometry import mapping
 
 from .models import Station
 from .routing import get_route
@@ -101,24 +103,31 @@ def pick_stops(stations, length):
     return stops
 
 
+def to_geojson(points):
+    """Drops points that move the line by less than about 70 feet."""
+    line = shapely.LineString(points[:, ::-1])
+    return mapping(shapely.simplify(line, 0.0002, preserve_topology=False))
+
+
+def format_stop(stop):
+    return {
+        "name": stop["name"],
+        "address": stop["address"],
+        "city": stop["city"],
+        "state": stop["state"],
+        "lat": stop["lat"],
+        "lng": stop["lng"],
+        "mile": round(stop["mile"], 1),
+        "price_per_gallon": round(stop["price"], 3),
+        "gallons": round(stop["gallons"], 2),
+        "cost": round(stop["cost"], 2),
+    }
+
+
 def plan_trip(start, finish):
     points, duration = get_route(start, finish)
     stations, length = stations_along(points)
-    stops = [
-        {
-            "name": stop["name"],
-            "address": stop["address"],
-            "city": stop["city"],
-            "state": stop["state"],
-            "lat": stop["lat"],
-            "lng": stop["lng"],
-            "mile": round(stop["mile"], 1),
-            "price_per_gallon": round(stop["price"], 3),
-            "gallons": round(stop["gallons"], 2),
-            "cost": round(stop["cost"], 2),
-        }
-        for stop in pick_stops(stations, length)
-    ]
+    stops = [format_stop(stop) for stop in pick_stops(stations, length)]
     return {
         "start": start,
         "finish": finish,
@@ -127,8 +136,5 @@ def plan_trip(start, finish):
         "fuel_stops": stops,
         "total_gallons": round(sum(stop["gallons"] for stop in stops), 2),
         "total_fuel_cost": round(sum(stop["cost"] for stop in stops), 2),
-        "geometry": {
-            "type": "LineString",
-            "coordinates": points[:, ::-1].tolist(),
-        },
+        "geometry": to_geojson(points),
     }

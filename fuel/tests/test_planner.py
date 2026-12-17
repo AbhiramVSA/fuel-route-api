@@ -2,7 +2,13 @@ import numpy as np
 from django.test import SimpleTestCase, TestCase
 
 from fuel.models import Station
-from fuel.planner import NoStationInRange, load_stations, pick_stops, stations_along
+from fuel.planner import (
+    NoStationInRange,
+    load_stations,
+    pick_stops,
+    stations_along,
+    to_geojson,
+)
 
 
 def station(mile, price):
@@ -50,6 +56,16 @@ class PickStopsTests(SimpleTestCase):
     def test_no_stations(self):
         with self.assertRaisesMessage(NoStationInRange, "No fuel stations along this route"):
             pick_stops([], 300)
+
+
+class ToGeojsonTests(SimpleTestCase):
+    def test_drops_points_on_a_straight_line(self):
+        geometry = to_geojson(np.array([(40, -100), (40, -99), (40, -98), (41, -98)]))
+        self.assertEqual(geometry["coordinates"], ((-100, 40), (-98, 40), (-98, 41)))
+
+    def test_start_and_finish_at_the_same_point(self):
+        geometry = to_geojson(np.array([(40, -100), (40, -100)]))
+        self.assertEqual(geometry["coordinates"], ((-100, 40), (-100, 40)))
 
 
 class StationsAlongTests(TestCase):
