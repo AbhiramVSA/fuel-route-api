@@ -3,6 +3,10 @@ from rest_framework.exceptions import APIException
 
 OSRM_URL = "https://router.project-osrm.org/route/v1/driving"
 
+# One session keeps the connection open between requests.
+session = requests.Session()
+session.headers["User-Agent"] = "fuel-route-api"
+
 
 class RoutingError(APIException):
     status_code = 502
@@ -18,10 +22,9 @@ def get_route(start, finish):
     """Returns GeoJSON geometry and the duration in seconds."""
     points = f"{start['lng']},{start['lat']};{finish['lng']},{finish['lat']}"
     try:
-        response = requests.get(
+        response = session.get(
             f"{OSRM_URL}/{points}",
             params={"overview": "full", "geometries": "geojson"},
-            headers={"User-Agent": "fuel-route-api"},
             timeout=15,
         )
         data = response.json()

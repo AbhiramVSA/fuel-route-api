@@ -40,7 +40,7 @@ class RouteApiTests(TestCase):
         for cached in (cache.clear, load_places.cache_clear, load_stations.cache_clear):
             cached()
             self.addCleanup(cached)
-        patcher = patch("fuel.routing.requests.get")
+        patcher = patch("fuel.routing.session.get")
         self.osrm = patcher.start()
         self.osrm.return_value.json.return_value = OSRM_RESPONSE
         self.addCleanup(patcher.stop)
