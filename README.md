@@ -68,7 +68,7 @@ From wherever you are, if a cheaper station is within range, buy just enough to 
 - 500 mile range, 10 mpg.
 - The tank starts empty, so the cost covers the whole trip. The first fill-up is at the cheapest station in the first 25 miles (or the first one on the route if there's none that close) and counts as mile 0.
 - A station is on the route if it's within 10 miles of it. The detour to the station isn't added to the distance.
-- The price file has no coordinates, so each station sits at the center of its city. That matches 6,421 of the 6,626 US stations. The rest are skipped, mostly tiny places the census files don't list.
+- The price file has no coordinates, so each station sits at the center of its city. That matches 6,441 of the 6,626 US stations. The rest are skipped, mostly tiny places the census files don't list.
 - Stations listed more than once use their lowest price. Canadian ones are dropped.
 - For `lat,lng`, "in the US" means close to a US town, so a point just over the border can get through.
 
