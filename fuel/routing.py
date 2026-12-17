@@ -1,3 +1,4 @@
+import polyline
 import requests
 from rest_framework.exceptions import APIException
 
@@ -19,12 +20,13 @@ class NoRoute(APIException):
 
 
 def get_route(start, finish):
-    """Returns GeoJSON geometry and the duration in seconds."""
-    points = f"{start['lng']},{start['lat']};{finish['lng']},{finish['lat']}"
+    """Returns the route as a list of (lat, lng) points and the duration in seconds."""
+    ends = f"{start['lng']},{start['lat']};{finish['lng']},{finish['lat']}"
     try:
         response = session.get(
-            f"{OSRM_URL}/{points}",
-            params={"overview": "full", "geometries": "geojson"},
+            f"{OSRM_URL}/{ends}",
+            # an encoded polyline is about a third of the size of geojson
+            params={"overview": "full", "geometries": "polyline"},
             timeout=15,
         )
         data = response.json()
@@ -37,4 +39,4 @@ def get_route(start, finish):
         raise RoutingError(f"The routing service returned {data['code']}")
 
     route = data["routes"][0]
-    return route["geometry"], route["duration"]
+    return polyline.decode(route["geometry"]), route["duration"]

@@ -185,6 +185,7 @@ dependencies = [
     { name = "django" },
     { name = "djangorestframework" },
     { name = "numpy" },
+    { name = "polyline" },
     { name = "requests" },
 ]
 
@@ -193,6 +194,7 @@ requires-dist = [
     { name = "django", specifier = ">=6.1.4" },
     { name = "djangorestframework", specifier = ">=3.18.3" },
     { name = "numpy", specifier = ">=2.5.5" },
+    { name = "polyline", specifier = ">=2.0.5" },
     { name = "requests", specifier = ">=2.34.2" },
 ]
 
@@ -276,6 +278,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/99/3a/ab02c902cb380d0b950eccda4f0b67ac4f66ba490c98756d38adc4b3ccb5/numpy-2.5.5-cp315-cp315t-win32.whl", hash = "sha256:b5d08742de581c9eb61102768ccca125a2982913de399611b56981a07278de74", size = 6344124, upload-time = "2026-11-15T21:32:22.058Z" },
     { url = "https://files.pythonhosted.org/packages/fd/49/b04b1f12231e6fbcf26fd5e7949f629530e11c46a6fcd91923f61b017243/numpy-2.5.5-cp315-cp315t-win_amd64.whl", hash = "sha256:410eab02c6718cb42d06ccbb8604659f3522d2ce06ae70cacd5042092659f5af", size = 12898288, upload-time = "2026-11-15T21:32:23.871Z" },
     { url = "https://files.pythonhosted.org/packages/36/7b/935a5896b0bd441c6dd6da81f39bc5ebf8d5da891b7dcff768e1e1c088b5/numpy-2.5.5-cp315-cp315t-win_arm64.whl", hash = "sha256:b6ecbc1ff292c6799067d8064a4dd35cd25ba9d1a24aa41dd635d701691a49b5", size = 10891314, upload-time = "2026-11-15T21:32:26.357Z" },
+]
+
+[[package]]
+name = "polyline"
+version = "2.0.5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/6e/5e/2bee886001291f0235fe070cc8a7c498260db2b6cd483e94951423311bca/polyline-2.0.5.tar.gz", hash = "sha256:92deedee05d52918e83cf7607011ba1cc52907932e7228ba6e28f4a0a8c6370d", size = 6675, upload-time = "2026-11-09T18:41:11.388Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/48/40/2440f2e5dc845fc6b980c8c1b956f8bb19ffa8454bd2fef86fae93b7ef90/polyline-2.0.5-py3-none-any.whl", hash = "sha256:dc3f4dbd83bbd7b2e6aec3d2980757f262c300fb739d68d43984da663d72bcc9", size = 6217, upload-time = "2026-11-09T18:41:09.852Z" },
 ]
 
 [[package]]

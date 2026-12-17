@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+import polyline
 import requests
 from django.core.cache import cache
 from django.test import TestCase
@@ -14,7 +15,7 @@ OSRM_RESPONSE = {
     "code": "Ok",
     "routes": [
         {
-            "geometry": {"type": "LineString", "coordinates": [[-100, 40], [-85, 40]]},
+            "geometry": polyline.encode([(40, -100), (40, -85)]),
             "duration": 43200,
         }
     ],
@@ -59,7 +60,9 @@ class RouteApiTests(TestCase):
         self.assertAlmostEqual(first["gallons"], cheap["mile"] / 10, places=1)
         self.assertAlmostEqual(data["total_gallons"], data["distance_miles"] / 10, places=1)
         self.assertAlmostEqual(data["total_fuel_cost"], first["cost"] + cheap["cost"], places=2)
-        self.assertEqual(data["geometry"]["type"], "LineString")
+        self.assertEqual(
+            data["geometry"], {"type": "LineString", "coordinates": [[-100, 40], [-85, 40]]}
+        )
         self.assertEqual(self.osrm.call_count, 1)
 
     def test_no_queries_once_data_is_in_memory(self):

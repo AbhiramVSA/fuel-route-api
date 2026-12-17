@@ -39,9 +39,9 @@ def route_miles(lat, lng):
     return np.concatenate([[0], np.cumsum(steps)])
 
 
-def stations_along(coordinates):
+def stations_along(points):
     """Stations within the corridor, with their mile on the route, and the route length."""
-    lng, lat = np.array(coordinates).T
+    lat, lng = np.array(points).T
     miles = route_miles(lat, lng)
     length = miles[-1]
 
@@ -133,8 +133,8 @@ def pick_stops(stations, length):
 
 
 def plan_trip(start, finish):
-    geometry, duration = get_route(start, finish)
-    stations, length = stations_along(geometry["coordinates"])
+    points, duration = get_route(start, finish)
+    stations, length = stations_along(points)
     stops = [
         {
             "name": stop["name"],
@@ -158,5 +158,8 @@ def plan_trip(start, finish):
         "fuel_stops": stops,
         "total_gallons": round(sum(stop["gallons"] for stop in stops), 2),
         "total_fuel_cost": round(sum(stop["cost"] for stop in stops), 2),
-        "geometry": geometry,
+        "geometry": {
+            "type": "LineString",
+            "coordinates": [(lng, lat) for lat, lng in points],
+        },
     }

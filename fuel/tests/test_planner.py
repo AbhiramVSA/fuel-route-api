@@ -63,7 +63,7 @@ class StationsAlongTests(TestCase):
                 opis_id=opis_id, name=f"S{opis_id}", price=3, lat=lat, lng=lng
             )
 
-        nearby, length = stations_along([[-100, 40], [-95, 40]])
+        nearby, length = stations_along([(40, -100), (40, -95)])
 
         self.assertAlmostEqual(length, 265, delta=1)
         self.assertEqual([s["name"] for s in nearby], ["S1"])
